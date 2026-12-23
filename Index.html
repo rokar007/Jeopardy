@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Anesthesia ITE Jeopardy</title>
+<meta name="claude:search" content="A Jeopardy-style review game for anesthesia residents studying for the In-Training Exam. Teams pick clues across six categories, reveal answers, keep score and finish with a final wager question.">
+<style>
+:root{color-scheme:light;--bg:#e8f1ef;--ink:#0d2b2e;--tile:#14575c;--on:#fff;--val:#ffe27a;--card:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#071516;--ink:#e3f2ef;--tile:#10444a;--card:#0f2527}}
+body{margin:0;padding:16px;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif}
+h1{font-size:1.6rem;margin:0 0 12px}
+button{font:inherit;cursor:pointer;border:1px solid var(--tile);border-radius:6px;background:var(--card);color:var(--ink);padding:8px 14px}
+button:focus-visible{outline:3px solid #e0a100}
+#wrap{overflow-x:auto}
+#board{display:grid;grid-template-columns:repeat(6,minmax(105px,1fr));gap:6px}
+.cat{font-weight:700;text-align:center;align-self:end;padding:6px 2px;font-size:.9rem}
+#board button{background:var(--tile);color:var(--val);font-size:1.7rem;font-weight:800;min-height:72px;border:0}
+#board button:disabled{opacity:.25;cursor:default}
+#teams{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0}
+.team{background:var(--card);border-radius:8px;padding:10px;text-align:center}
+.team input{font:inherit;width:9em;text-align:center;background:none;color:inherit;border:0;border-bottom:1px solid}
+.team b{display:block;font-size:1.6rem}
+dialog{width:min(680px,92vw);border:0;border-radius:12px;background:var(--tile);color:var(--on);padding:24px;text-align:center}
+dialog::backdrop{background:#000a}
+#q{font-size:1.5rem}#a{font-size:1.25rem;color:var(--val)}
+.row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:12px}
+</style></head><body>
+<h1>Anesthesia ITE Jeopardy</h1>
+<div id="wrap"><div id="board"></div></div>
+<div id="teams"></div>
+<div class="row"><button id="add">Add team</button><button id="final">Final Jeopardy</button><button id="reset">New game</button></div>
+<dialog id="d"><p id="h"></p><p id="q"></p><p id="a" hidden></p>
+<div class="row"><button id="show">Show answer</button></div>
+<div class="row" id="score"></div>
+<div class="row"><button id="close">Close</button></div></dialog>
+<script>
+const C=[
+["Drug Cabinet",[
+["This modified gamma-cyclodextrin encapsulates rocuronium and vecuronium.","Sugammadex"],
+["The sugammadex dose for immediate reversal after an RSI dose of rocuronium.","16 mg/kg"],
+["This induction agent can activate seizure foci and is used to maximize seizure duration in ECT.","Etomidate"],
+["The enzyme, made in the liver, that hydrolyzes succinylcholine, chloroprocaine and cocaine.","Pseudocholinesterase (butyrylcholinesterase)"],
+["Of acute ethanol, chronic alcohol use and gabapentin, the one that raises MAC.","Chronic alcohol use (acute intoxication lowers it; gabapentin has no effect)"]]],
+["Gas & Physiology",[
+["The color of a nitrous oxide cylinder in the US.","Blue"],
+["The two components of functional residual capacity.","Expiratory reserve volume + residual volume"],
+["Pulmonary vascular response that diverts blood away from alveoli with low PAO2.","Hypoxic pulmonary vasoconstriction"],
+["Carbon monoxide binds hemoglobin about this many times more readily than oxygen.","About 200 times"],
+["In methemoglobinemia, a high metHb level drives the pulse oximeter toward this reading.","About 85%"]]],
+["Labor & Delivery",[
+["First-line drug for seizure prophylaxis in preeclampsia.","Magnesium sulfate"],
+["This bedside reflex is lost as magnesium levels become toxic.","Patellar (deep tendon) reflex"],
+["Uterine blood flow lacks this protective mechanism, so it follows maternal pressure and output.","Autoregulation"],
+["A platelet count below this is a severe feature of preeclampsia.","100,000 per µL"],
+["Sudden peripartum hypotension, hypoxemia and DIC should suggest this.","Amniotic fluid embolism"]]],
+["Blocks & Needles",[
+["Headache after neuraxial puncture that worsens upright and eases supine.","Post-dural puncture headache"],
+["The number of nerves blocked for a complete ankle block.","Five: deep and superficial peroneal, saphenous, posterior tibial, sural"],
+["Miosis, ptosis and anhidrosis after a neck block signal success at this structure.","Stellate ganglion (Horner syndrome)"],
+["The rescue infusion for local anesthetic systemic toxicity.","20% lipid emulsion"],
+["In LAST with cardiac arrest, epinephrine boluses should be no more than this.","1 mcg/kg"]]],
+["Little Patients",[
+["The classic acid-base disturbance of pyloric stenosis.","Hypokalemic, hypochloremic metabolic alkalosis"],
+["In congenital diaphragmatic hernia, avoid this form of ventilation before intubation.","Bag-mask ventilation"],
+["This abdominal wall defect has no covering membrane.","Gastroschisis"],
+["The A, C and TE in VACTERL.","Anal atresia, cardiac defects, tracheoesophageal fistula"],
+["The more common side and type of congenital diaphragmatic hernia.","Left-sided, Bochdalek (posterolateral)"]]],
+["OR Emergencies",[
+["The receptor gene most associated with malignant hyperthermia.","RYR1"],
+["The most sensitive monitor for venous air embolism.","Transesophageal echocardiography"],
+["The most sensitive noninvasive monitor for venous air embolism.","Precordial Doppler"],
+["Altered mentation, bradycardia and hypertension during prostate resection.","TURP syndrome"],
+["Hypotension, hypoxia and falling EtCO2 as a hip prosthesis is cemented.","Bone cement implantation syndrome"]]]];
+const M=[
+[["The organ that eliminates the sugammadex-rocuronium complex.","Kidneys"],["Sugammadex dose for deep block with a post-tetanic count of 1 to 2.","4 mg/kg"],["Sugammadex dose when at least two train-of-four twitches are present.","2 mg/kg"],["Women using this medication type need backup protection after sugammadex.","Hormonal contraceptives"],["The effect of verapamil and lithium on MAC.","They decrease it"]],
+[["The color of a carbon dioxide cylinder in the US.","Gray"],["The color of a helium cylinder in the US.","Brown"],["Average functional residual capacity per kilogram.","About 30 mL/kg"],["The direction carbon monoxide shifts the oxyhemoglobin curve.","Left"],["The effect of moving from upright to supine on FRC.","It decreases"]],
+[["The usual therapeutic magnesium level for preeclampsia, in mg/dL.","5 to 9"],["The IV drug class of choice to counter magnesium toxicity, besides stopping the infusion.","Calcium"],["Proteinuria threshold for preeclampsia on a 24-hour urine collection.","More than 300 mg"],["Preeclampsia is defined by onset after this week of gestation.","20 weeks"],["The effect of severe hypocapnia on uterine blood flow.","It decreases (uterine vasoconstriction)"]],
+[["The ankle block nerve that supplies the first web space.","Deep peroneal"],["The only ankle block nerve that is a branch of the femoral nerve.","Saphenous"],["The bony landmark palpated at C6 for a stellate ganglion block.","Chassaignac tubercle"],["The effect of a larger spinal needle on headache risk.","It increases the risk"],["The route with the highest systemic absorption of local anesthetic among intercostal, epidural and subcutaneous.","Intercostal"]],
+[["The typical age at presentation of pyloric stenosis.","3 to 5 weeks"],["The character of vomiting in pyloric stenosis.","Nonbilious"],["The abdominal wall defect more often linked to cardiac and chromosomal anomalies.","Omphalocele"],["The test to order for the heart before repairing a tracheoesophageal fistula.","Echocardiogram"],["Keep peak inspiratory pressure below this in gentle ventilation for CDH.","25 cm H2O"]],
+[["Heat can rise this much every 5 minutes in malignant hyperthermia.","Up to 1 °C"],["The volatile agent among sevoflurane and desflurane with faster MH onset.","Sevoflurane"],["The fluid used to flood the field when air is being entrained.","Saline"],["The type of resectoscope that allows electrolyte irrigation and lowers TURP syndrome risk.","Bipolar"],["The bone cement used in hip and knee replacements.","Methylmethacrylate"]]];
+C.forEach((c,i)=>c[1].push(...M[i]));
+const pick=()=>C.map(c=>[...c[1].keys()].map(k=>[Math.random(),k]).sort((a,b)=>a[0]-b[0]).slice(0,5).map(x=>x[1]).sort((a,b)=>a-b).sort(()=>Math.random()-.5).map(k=>c[1][k]));
+let P=pick();
+const Fs=[["Methylene blue is avoided for methemoglobinemia in this enzyme deficiency, and this is given instead.","G6PD deficiency; ascorbic acid (vitamin C)"],["Prilocaine in this topical cream makes it a poor choice in congenital methemoglobinemia.","EMLA"],["The triad of respiratory, cardiac and blood findings that marks amniotic fluid embolism.","Hypoxemia, hypotension and coagulopathy"]];
+const $=id=>document.getElementById(id),KEY='ite-j';
+let S={t:[['Team 1',0],['Team 2',0]],used:[]};
+try{const n=JSON.parse(localStorage.getItem(KEY+'n'));if(n)S.t=n.map(x=>[x,0])}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY+'n',JSON.stringify(S.t.map(t=>t[0])))}catch(e){}};
+function btn(text,fn){const b=document.createElement('button');b.textContent=text;b.onclick=fn;return b}
+function teams(){$('teams').replaceChildren(...S.t.map(t=>{const d=document.createElement('div');d.className='team';const i=document.createElement('input');i.value=t[0];i.setAttribute('aria-label','Team name');i.oninput=()=>{t[0]=i.value;save()};const s=document.createElement('b');s.textContent=t[1];d.append(i,s);return d}))}
+function board(){const B=$('board');B.replaceChildren();C.forEach(c=>{const d=document.createElement('div');d.className='cat';d.textContent=c[0];B.append(d)});
+for(let r=0;r<5;r++)C.forEach((c,i)=>{const id=i+'-'+r,v=(r+1)*100,b=btn(v,()=>{open(c[0]+' for '+v,P[i][r],v);S.used.push(id);save();b.disabled=true});b.disabled=S.used.includes(id);B.append(b)})}
+function open(head,[q,a],v){$('h').textContent=head;$('q').textContent=q;$('a').textContent=a;$('a').hidden=true;
+const inputs=[];
+$('score').replaceChildren(...S.t.flatMap(t=>{let w;if(!v){w=document.createElement('input');w.type='number';w.min=0;w.placeholder=t[0]+' wager';inputs.push(w)}
+const go=s=>()=>{t[1]+=s*(v||Math.abs(+w.value||0));save();teams()};
+const g=[btn(t[0]+' +',go(1)),btn(t[0]+' −',go(-1))];return w?[w,...g]:g}));
+if(!v){$('q').hidden=true;$('show').textContent='Show clue'}else{$('q').hidden=false;$('show').textContent='Show answer'}
+$('d').showModal()}
+$('show').onclick=()=>{if($('q').hidden){$('q').hidden=false;$('show').textContent='Show answer'}else $('a').hidden=false};
+$('close').onclick=()=>$('d').close();
+$('final').onclick=()=>open('Final Jeopardy',Fs[Math.random()*Fs.length|0],0);
+$('add').onclick=()=>{if(S.t.length<6){S.t.push(['Team '+(S.t.length+1),0]);save();teams()}};
+let armed;$('reset').onclick=e=>{const b=e.target;if(!armed){armed=1;b.textContent='Tap again to clear scores';setTimeout(()=>{armed=0;b.textContent='New game'},3000);return}
+armed=0;b.textContent='New game';S.used=[];P=pick();S.t.forEach(t=>t[1]=0);save();board();teams()};
+board();teams();
+</script></body></html>
